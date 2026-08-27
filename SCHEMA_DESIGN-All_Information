@@ -1,0 +1,1324 @@
+Designing a database schema is one of the most important steps when building a backend application.
+
+A poorly designed schema can lead to:
+
+* Data duplication
+* Inconsistent data
+* Difficult queries
+* Poor performance
+* Difficult maintenance
+* Complicated application logic
+* Scalability problems
+
+A well-designed schema provides:
+
+* Data integrity
+* Consistency
+* Efficient querying
+* Maintainability
+* Scalability
+* Clear relationships between data
+
+This guide explains the important steps that should be considered while designing a relational database schema.
+
+---
+
+# 1. Understand the Business Requirements
+
+Before creating tables, understand what the application actually needs to store and what operations it needs to perform.
+
+Do not start by writing `CREATE TABLE`.
+
+First ask:
+
+* What entities exist?
+* What information needs to be stored?
+* What actions will users perform?
+* How are entities related?
+* What data is mandatory?
+* What data is optional?
+* What data must be unique?
+* What data changes frequently?
+* What data must never change?
+* What queries will the application execute frequently?
+
+### Example
+
+For an E-Commerce application, we may identify:
+
+```text
+Customer
+Product
+Category
+Order
+OrderItem
+Payment
+Address
+```
+
+These business entities will eventually become database tables.
+
+---
+
+# 2. Identify the Entities
+
+An entity represents an important real-world object or concept that the application needs to store.
+
+For an E-Commerce system:
+
+```text
+customers
+products
+categories
+orders
+order_items
+payments
+addresses
+```
+
+A useful rule is:
+
+> If the application needs to independently store, identify, update, or relate a type of information, it is potentially an entity.
+
+---
+
+# 3. Identify the Attributes
+
+After identifying entities, determine what information needs to be stored for each entity.
+
+### Customer
+
+```text
+customer_id
+name
+email
+phone
+city
+created_at
+```
+
+### Product
+
+```text
+product_id
+name
+description
+price
+stock_quantity
+category_id
+created_at
+```
+
+### Order
+
+```text
+order_id
+customer_id
+order_date
+status
+total_amount
+```
+
+At this stage, focus on understanding the data rather than immediately deciding data types.
+
+---
+
+# 4. Identify Primary Keys
+
+Every table should have a reliable way to uniquely identify each row.
+
+This is normally achieved using a **Primary Key**.
+
+Example:
+
+```sql
+CREATE TABLE customers (
+    customer_id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) NOT NULL
+);
+```
+
+Here:
+
+```text
+customer_id
+```
+
+uniquely identifies every customer.
+
+A good primary key should generally be:
+
+* Unique
+* Stable
+* Not NULL
+* Efficient to index
+* Suitable for relationships
+
+---
+
+# 5. Determine Relationships Between Entities
+
+One of the most important parts of schema design is identifying how entities relate to each other.
+
+Common relationship types are:
+
+```text
+1. One-to-One
+2. One-to-Many
+3. Many-to-Many
+```
+
+---
+
+# 6. One-to-One Relationship
+
+In a one-to-one relationship, one record in Table A is associated with one record in Table B.
+
+Example:
+
+```text
+User 1 ───── 1 UserProfile
+```
+
+For example:
+
+```text
+users
+user_profiles
+```
+
+A user may have exactly one profile.
+
+---
+
+# 7. One-to-Many Relationship
+
+This is one of the most common relationships in relational databases.
+
+Example:
+
+```text
+Customer 1 ──────── N Orders
+```
+
+One customer can place many orders.
+
+The foreign key is normally placed on the **many side**.
+
+```sql
+CREATE TABLE orders (
+    order_id INT PRIMARY KEY AUTO_INCREMENT,
+    customer_id INT NOT NULL,
+
+    FOREIGN KEY (customer_id)
+        REFERENCES customers(customer_id)
+);
+```
+
+Here:
+
+```text
+customers.customer_id
+        ↓
+orders.customer_id
+```
+
+---
+
+# 8. Many-to-Many Relationship
+
+A many-to-many relationship occurs when multiple records on both sides can be associated with each other.
+
+Example:
+
+```text
+Order N ─────── N Product
+```
+
+An order can contain multiple products.
+
+A product can appear in multiple orders.
+
+We should NOT directly store multiple product IDs inside the `orders` table.
+
+Instead, introduce a junction/bridge table:
+
+```text
+orders
+products
+order_items
+```
+
+Example:
+
+```sql
+CREATE TABLE order_items (
+    order_item_id INT PRIMARY KEY AUTO_INCREMENT,
+    order_id INT NOT NULL,
+    product_id INT NOT NULL,
+    quantity INT NOT NULL,
+    price DECIMAL(10,2) NOT NULL,
+
+    FOREIGN KEY (order_id)
+        REFERENCES orders(order_id),
+
+    FOREIGN KEY (product_id)
+        REFERENCES products(product_id)
+);
+```
+
+The relationship becomes:
+
+```text
+Order
+  |
+  | 1
+  |
+  N
+OrderItem
+  N
+  |
+  | 1
+  |
+Product
+```
+
+---
+
+# 9. Identify Foreign Keys
+
+A **Foreign Key** establishes a relationship between two tables.
+
+Example:
+
+```sql
+customer_id INT NOT NULL
+```
+
+in the `orders` table can reference:
+
+```text
+customers.customer_id
+```
+
+Example:
+
+```sql
+FOREIGN KEY (customer_id)
+REFERENCES customers(customer_id)
+```
+
+Foreign keys help maintain **referential integrity**.
+
+They prevent invalid relationships such as creating an order for a customer that does not exist.
+
+---
+
+# 10. Normalize the Database
+
+Normalization is the process of organizing data to reduce unnecessary duplication and improve data integrity.
+
+The commonly discussed normal forms are:
+
+```text
+1NF
+2NF
+3NF
+BCNF
+```
+
+For most practical application databases, understanding up to **3NF** is extremely important.
+
+---
+
+# 11. First Normal Form — 1NF
+
+A table should contain atomic values.
+
+Bad design:
+
+```text
+customer_id | name | phone_numbers
+1           | John | 9876543210, 9123456789
+```
+
+The `phone_numbers` column contains multiple values.
+
+Better design:
+
+```text
+customer_id | phone
+1           | 9876543210
+1           | 9123456789
+```
+
+Or, if phone numbers have their own attributes and lifecycle:
+
+```text
+customers
+customer_phones
+```
+
+---
+
+# 12. Second Normal Form — 2NF
+
+A table should:
+
+* Be in 1NF
+* Have no partial dependency on part of a composite key
+
+This becomes especially important when a table uses a composite primary key.
+
+For example:
+
+```text
+order_id
+product_id
+quantity
+product_name
+```
+
+If the key is:
+
+```text
+(order_id, product_id)
+```
+
+then `product_name` depends only on `product_id`, not the entire composite key.
+
+Therefore, product information should belong in the `products` table.
+
+---
+
+# 13. Third Normal Form — 3NF
+
+A table should:
+
+* Be in 2NF
+* Avoid transitive dependencies
+
+Example of problematic design:
+
+```text
+employee_id
+employee_name
+department_id
+department_name
+```
+
+`department_name` depends on:
+
+```text
+department_id
+```
+
+rather than directly on:
+
+```text
+employee_id
+```
+
+Better design:
+
+```text
+employees
+---------
+employee_id
+employee_name
+department_id
+
+departments
+-----------
+department_id
+department_name
+```
+
+---
+
+# 14. Avoid Unnecessary Data Duplication
+
+Consider:
+
+```text
+orders
+
+order_id
+customer_id
+customer_name
+customer_email
+customer_phone
+```
+
+If customer information already exists in:
+
+```text
+customers
+```
+
+storing all of it again in `orders` creates unnecessary duplication.
+
+Prefer:
+
+```text
+orders
+------
+order_id
+customer_id
+```
+
+and retrieve customer information through a relationship.
+
+However, duplication is not always wrong.
+
+Sometimes **controlled denormalization** is intentionally used for:
+
+* Performance
+* Reporting
+* Historical snapshots
+* Read-heavy systems
+
+The important point is to make denormalization a deliberate design decision.
+
+---
+
+# 15. Choose Appropriate Data Types
+
+Choosing the correct data type is important for:
+
+* Storage efficiency
+* Data validation
+* Query performance
+* Correctness
+
+Examples:
+
+```text
+INT       → Integer values
+BIGINT    → Very large integer values
+VARCHAR   → Variable-length text
+TEXT      → Large text
+DATE      → Date
+DATETIME  → Date and time
+TIMESTAMP → Timestamp values
+BOOLEAN   → True/false values
+DECIMAL   → Exact decimal values
+```
+
+For monetary values, prefer:
+
+```sql
+DECIMAL(10,2)
+```
+
+instead of:
+
+```text
+FLOAT
+```
+
+because financial calculations generally require exact decimal representation.
+
+---
+
+# 16. Decide NULL vs NOT NULL
+
+Every column should have a deliberate NULL policy.
+
+Example:
+
+```sql
+name VARCHAR(100) NOT NULL
+```
+
+means the customer must have a name.
+
+Whereas:
+
+```sql
+phone VARCHAR(20)
+```
+
+allows the phone number to be NULL.
+
+Ask:
+
+> Is this information genuinely optional?
+
+Do not blindly make every column nullable.
+
+---
+
+# 17. Define UNIQUE Constraints
+
+Some attributes must be unique.
+
+For example:
+
+```text
+email
+username
+phone number
+SKU
+```
+
+Example:
+
+```sql
+email VARCHAR(255) NOT NULL UNIQUE
+```
+
+This ensures two users cannot register with the same email address.
+
+---
+
+# 18. Define CHECK Constraints
+
+Use constraints to enforce valid data whenever appropriate.
+
+Example:
+
+```sql
+price DECIMAL(10,2) CHECK (price >= 0)
+```
+
+Another example:
+
+```sql
+quantity INT CHECK (quantity > 0)
+```
+
+Database constraints provide an additional layer of protection beyond application-level validation.
+
+---
+
+# 19. Decide Default Values
+
+Some columns should have sensible defaults.
+
+Example:
+
+```sql
+created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+```
+
+Another example:
+
+```sql
+status VARCHAR(20) DEFAULT 'PENDING'
+```
+
+Defaults can reduce unnecessary application logic and help maintain consistent data.
+
+---
+
+# 20. Design Delete and Update Behavior
+
+When using foreign keys, decide what should happen when a referenced record is updated or deleted.
+
+Common options include:
+
+```sql
+ON DELETE CASCADE
+ON DELETE SET NULL
+ON DELETE RESTRICT
+ON UPDATE CASCADE
+```
+
+Example:
+
+```sql
+FOREIGN KEY (customer_id)
+REFERENCES customers(customer_id)
+ON DELETE RESTRICT
+```
+
+Before choosing `CASCADE`, ask:
+
+> If the parent record is deleted, should the child records really be deleted?
+
+Do not use cascading deletes blindly.
+
+---
+
+# 21. Consider Historical Data
+
+Some information should represent the state of the data **at the time an event occurred**.
+
+For example, an order item may store:
+
+```text
+product_id
+quantity
+price
+```
+
+Even if the current product price changes later.
+
+Why?
+
+Suppose:
+
+```text
+Product price today = ₹1,000
+```
+
+A customer purchases it.
+
+Later:
+
+```text
+Product price = ₹1,200
+```
+
+The historical order should still show:
+
+```text
+Purchased price = ₹1,000
+```
+
+Therefore, storing the order item's purchase price can be correct even though it duplicates current product pricing.
+
+This is an example of intentional denormalization for historical correctness.
+
+---
+
+# 22. Consider Indexes
+
+Indexes improve query performance by helping the database locate rows efficiently.
+
+Common candidates include columns frequently used in:
+
+```text
+WHERE
+JOIN
+ORDER BY
+GROUP BY
+```
+
+Example:
+
+```sql
+CREATE INDEX idx_orders_customer_id
+ON orders(customer_id);
+```
+
+However:
+
+> Do not create indexes on every column.
+
+Indexes also consume storage and can increase the cost of:
+
+```text
+INSERT
+UPDATE
+DELETE
+```
+
+Index design should be based on actual query patterns.
+
+---
+
+# 23. Understand Composite Indexes
+
+Sometimes multiple columns are queried together.
+
+Example:
+
+```sql
+SELECT *
+FROM orders
+WHERE customer_id = 10
+AND status = 'PENDING';
+```
+
+A composite index may be appropriate:
+
+```sql
+CREATE INDEX idx_orders_customer_status
+ON orders(customer_id, status);
+```
+
+The order of columns in a composite index matters.
+
+Therefore, understand the application's query patterns before designing composite indexes.
+
+---
+
+# 24. Think About Query Patterns Before Finalizing the Schema
+
+Do not design a schema only by looking at entities.
+
+Also ask:
+
+> How will the application retrieve the data?
+
+For example:
+
+```text
+Find customer by email
+Find all orders for a customer
+Find pending orders
+Find products by category
+Find orders within a date range
+Find top-selling products
+```
+
+Schema and query design should influence each other.
+
+---
+
+# 25. Analyze Cardinality
+
+Cardinality describes how many records are associated between entities.
+
+Examples:
+
+```text
+One customer → Many orders
+
+One order → Many order items
+
+One product → Many order items
+```
+
+Understanding cardinality helps determine:
+
+* Foreign key placement
+* Junction tables
+* Indexes
+* Constraints
+* Query structure
+
+---
+
+# 26. Consider Naming Conventions
+
+Use consistent naming conventions.
+
+For example:
+
+```text
+customers
+products
+orders
+order_items
+```
+
+Columns:
+
+```text
+customer_id
+product_id
+created_at
+updated_at
+```
+
+Avoid inconsistent naming such as:
+
+```text
+customerID
+product_id
+OrderId
+```
+
+Choose one convention and use it consistently.
+
+---
+
+# 27. Add Audit Columns Where Necessary
+
+Many production systems benefit from tracking when records were created and modified.
+
+Common columns:
+
+```sql
+created_at
+updated_at
+```
+
+For example:
+
+```sql
+created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+```
+
+Depending on the database and application architecture, `updated_at` may need to be updated explicitly or through database/application mechanisms.
+
+---
+
+# 28. Consider Soft Deletes
+
+Sometimes records should not be physically deleted.
+
+Instead, the application can mark them as deleted.
+
+Example:
+
+```text
+deleted_at
+```
+
+or:
+
+```text
+is_deleted
+```
+
+For example:
+
+```text
+products
+---------
+product_id
+name
+price
+deleted_at
+```
+
+This can be useful when historical records or auditability are important.
+
+But soft deletion should be used intentionally because it makes querying more complex.
+
+---
+
+# 29. Consider Security and Sensitive Data
+
+Do not store sensitive information unnecessarily.
+
+Examples include:
+
+```text
+Passwords
+Payment information
+Authentication tokens
+Personal information
+```
+
+Passwords should **never** be stored as plain text.
+
+Store secure password hashes instead.
+
+For highly sensitive data, also consider:
+
+* Encryption
+* Access control
+* Data masking
+* Data retention
+* Compliance requirements
+
+---
+
+# 30. Consider Scalability
+
+Before finalizing the schema, think about expected growth.
+
+Ask:
+
+```text
+How many users?
+How many orders?
+How many products?
+How many transactions per second?
+How large can the tables become?
+```
+
+A schema that works for:
+
+```text
+10,000 rows
+```
+
+may behave differently with:
+
+```text
+100 million rows
+```
+
+Consider:
+
+* Proper indexes
+* Appropriate data types
+* Partitioning where justified
+* Archival strategies
+* Read/write patterns
+* Query optimization
+* Database scaling strategy
+
+Do not prematurely optimize, but do understand the expected scale.
+
+---
+
+# 31. Consider Transaction Boundaries
+
+Schema design should support the business operations that must succeed or fail together.
+
+For example, placing an order may involve:
+
+```text
+Create Order
+        ↓
+Create Order Items
+        ↓
+Reduce Inventory
+        ↓
+Create Payment Record
+```
+
+These operations may need to execute within an appropriate transaction boundary.
+
+The schema should support maintaining consistency across these related operations.
+
+---
+
+# 32. Validate Referential Integrity
+
+After creating relationships, test invalid scenarios.
+
+For example:
+
+```sql
+INSERT INTO orders (customer_id)
+VALUES (999999);
+```
+
+If customer `999999` does not exist, the database should reject the operation when the foreign key is enforced.
+
+Test:
+
+* Invalid foreign keys
+* Duplicate unique values
+* NULL values
+* Invalid quantities
+* Invalid prices
+* Invalid status values
+* Invalid dates
+
+---
+
+# 33. Test Realistic Data
+
+Do not test your schema only with two or three rows.
+
+Use realistic scenarios.
+
+For an e-commerce application:
+
+```text
+1000+ customers
+100+ products
+Multiple categories
+Multiple orders per customer
+Multiple products per order
+Cancelled orders
+Completed orders
+Pending payments
+Out-of-stock products
+```
+
+This helps expose design problems early.
+
+---
+
+# 34. Test Important Queries
+
+After designing the schema, write the queries your application will actually need.
+
+Examples:
+
+```sql
+-- Find all orders for a customer
+
+SELECT *
+FROM orders
+WHERE customer_id = 1;
+```
+
+```sql
+-- Find all products belonging to a category
+
+SELECT *
+FROM products
+WHERE category_id = 5;
+```
+
+```sql
+-- Find pending orders
+
+SELECT *
+FROM orders
+WHERE status = 'PENDING';
+```
+
+Then analyze their performance using tools such as:
+
+```sql
+EXPLAIN
+```
+
+or:
+
+```sql
+EXPLAIN ANALYZE
+```
+
+depending on the database system.
+
+---
+
+# 35. Review the Schema for Anomalies
+
+A good schema should minimize:
+
+### Insert Anomalies
+
+Problems when inserting new data.
+
+### Update Anomalies
+
+Problems when the same information must be updated in multiple places.
+
+### Delete Anomalies
+
+Problems where deleting one record unintentionally removes information that should have remained.
+
+Normalization helps prevent these problems.
+
+---
+
+# 36. Create an ER Diagram
+
+Before implementation, create an **Entity-Relationship Diagram (ERD)**.
+
+For example:
+
+```text
+CUSTOMERS
+---------
+customer_id PK
+name
+email
+       |
+       | 1
+       |
+       | N
+ORDERS
+---------
+order_id PK
+customer_id FK
+order_date
+status
+       |
+       | 1
+       |
+       | N
+ORDER_ITEMS
+-----------
+order_item_id PK
+order_id FK
+product_id FK
+quantity
+price
+       |
+       | N
+       |
+       | 1
+PRODUCTS
+--------
+product_id PK
+name
+price
+category_id FK
+```
+
+An ERD makes relationships easier to understand before writing SQL.
+
+---
+
+# 37. Review the Schema Before Implementation
+
+Before running the final `CREATE TABLE` statements, perform a review.
+
+Ask:
+
+```text
+✓ Are all required entities present?
+✓ Does every table have a primary key?
+✓ Are relationships correctly modeled?
+✓ Are foreign keys defined?
+✓ Are many-to-many relationships handled correctly?
+✓ Is unnecessary duplication removed?
+✓ Is normalization appropriate?
+✓ Are data types appropriate?
+✓ Are NULL constraints correct?
+✓ Are UNIQUE constraints required?
+✓ Are CHECK constraints required?
+✓ Are default values appropriate?
+✓ Are delete/update rules correct?
+✓ Are indexes required?
+✓ Are historical values preserved where necessary?
+✓ Are audit fields required?
+✓ Is sensitive data handled securely?
+✓ Can the schema support expected growth?
+✓ Can the required queries be executed efficiently?
+```
+
+---
+
+# 38. Remember: Normalization vs Performance
+
+Schema design is not simply:
+
+```text
+Normalize everything.
+```
+
+Real-world database design requires balancing:
+
+```text
+Data Integrity
+        +
+Maintainability
+        +
+Query Performance
+        +
+Scalability
+        +
+Business Requirements
+```
+
+A highly normalized database may sometimes require many joins.
+
+A deliberately denormalized database may improve read performance but introduce additional consistency requirements.
+
+The correct design depends on the application's workload.
+
+---
+
+# 39. Recommended Schema Design Workflow
+
+A practical workflow is:
+
+```text
+1. Understand requirements
+        ↓
+2. Identify entities
+        ↓
+3. Identify attributes
+        ↓
+4. Identify primary keys
+        ↓
+5. Identify relationships
+        ↓
+6. Determine cardinality
+        ↓
+7. Identify foreign keys
+        ↓
+8. Normalize the schema
+        ↓
+9. Select data types
+        ↓
+10. Define NULL / NOT NULL
+        ↓
+11. Define UNIQUE constraints
+        ↓
+12. Define CHECK constraints
+        ↓
+13. Define DEFAULT values
+        ↓
+14. Decide DELETE / UPDATE behavior
+        ↓
+15. Consider historical data
+        ↓
+16. Design indexes
+        ↓
+17. Create ER diagram
+        ↓
+18. Write realistic queries
+        ↓
+19. Test constraints
+        ↓
+20. Analyze query performance
+        ↓
+21. Review scalability
+        ↓
+22. Implement the schema
+```
+
+---
+
+# 40. Final Schema Design Checklist
+
+Before considering a relational schema ready for implementation:
+
+```text
+[ ] Business requirements understood
+[ ] Entities identified
+[ ] Attributes identified
+[ ] Primary keys defined
+[ ] Foreign keys defined
+[ ] Relationships identified
+[ ] Cardinality identified
+[ ] Many-to-many relationships resolved
+[ ] Schema normalized appropriately
+[ ] Data types selected correctly
+[ ] NULL / NOT NULL decisions made
+[ ] UNIQUE constraints defined
+[ ] CHECK constraints considered
+[ ] DEFAULT values considered
+[ ] DELETE / UPDATE behavior defined
+[ ] Historical data requirements considered
+[ ] Indexes designed according to query patterns
+[ ] Naming conventions standardized
+[ ] Audit requirements considered
+[ ] Security requirements considered
+[ ] Scalability considered
+[ ] ER diagram created
+[ ] Realistic test data prepared
+[ ] Important queries tested
+[ ] Query performance analyzed
+[ ] Data integrity tested
+[ ] Insert anomalies checked
+[ ] Update anomalies checked
+[ ] Delete anomalies checked
+```
+
+---
+
+# Key Principle
+
+The most important lesson in schema design is:
+
+> **Do not design tables first. Design the data model first.**
+
+Start with:
+
+```text
+Business Requirements
+        ↓
+Entities
+        ↓
+Attributes
+        ↓
+Relationships
+        ↓
+Constraints
+        ↓
+Normalization
+        ↓
+Indexes
+        ↓
+Queries
+        ↓
+Performance
+        ↓
+Scalability
+```
+
+A database schema is not merely a collection of tables.
+
+It is a structured representation of the application's **business rules, relationships, constraints, and data lifecycle**.
+
+A strong schema makes the rest of the application easier to build, query, maintain, test, and scale.
